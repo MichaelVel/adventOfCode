@@ -1,71 +1,92 @@
 import gleam/int
 import gleam/io
 import gleam/list
-import gleam/set
+import gleam/set.{type Set}
 import gleam/string
 import simplifile
 
-type SquareLine {
-  SquareLine(pos: Int, start: Int, end: Int)
+pub type Coord {
+  Coord(x: Int, y: Int)
 }
 
-fn new_square_line(start: Int, end: Int, pos: Int) -> Result(SquareLine, Nil) {
-  case end > start {
-    True -> Ok(SquareLine(pos, start, end))
-    False -> Error(Nil)
-  }
+pub type Field {
+  Field(k: Int, coords: Set(Coord))
 }
 
-fn length(line: SquareLine) {
-  line.end - line.start
+fn square_in_rotation(
+  field: Field,
+  tree: Coord,
+  side_vector: #(Int, Int),
+) -> Bool {
+  let #(a, b) = side_vector
+  let corners = [
+    Coord(x: tree.x + a, y: tree.y + b),
+    Coord(x: tree.x + a - b, y: tree.y + b + a),
+    Coord(x: tree.x - b, y: tree.y + a),
+  ]
+
+  corners
+  |> list.all(fn(coord) { set.contains(field.coords, coord) })
 }
 
-type Counter {
-  Counter(lines: set.Set(SquareLine), n: Int)
-}
-
-fn update_counter(counter: Counter, line: SquareLine) -> Counter {
-  let parallel_superior_line =
-    SquareLine(pos: line.pos - length(line), start: line.start, end: line.end)
-
-  let updated_n = case set.contains(counter.lines, parallel_superior_line) {
-    True -> counter.n + 1
-    False -> counter.n
-  }
-
-  let updated_set = set.insert(counter.lines, line)
-
-  Counter(lines: updated_set, n: updated_n)
-}
-
-fn square_lines(line: String, field_pos: Int) -> List(SquareLine) {
-  line
-  |> string.to_graphemes()
-  |> list.index_map(fn(v, i) { #(v, i) })
-  |> list.filter_map(fn(tuple) {
-    case tuple.0 == "#" {
-      True -> Ok(tuple.1)
-      False -> Error(Nil)
-    }
-  })
-  |> list.combination_pairs()
-  |> list.filter_map(fn(pair) { new_square_line(pair.0, pair.1, field_pos) })
-}
-
+/// Count the field-aligned squares formed by the trees in a given field of size
+/// k x k. 
 @internal
-pub fn count_squares(field: List(String)) -> Int {
-  // my idea is simple: for each line check if each SquareLine *...* available 
-  // is inside a given set, if so count it. After that insert the line and continue
-  let starting_counter = Counter(lines: set.new(), n: 0)
+pub fn squares_in_field_grid_aligned(field: Field) -> Int {
+  set.fold(field.coords, 0, fn(counter, tree) {
+    let max_squares_from_tree = field.k - tree.x
+    let n_squares =
+      int.range(from: 1, to: max_squares_from_tree, with: 0, run: fn(count, a) {
+        // a rotation with b = 0 is a special case where the square is 
+        // aligned with the grid
+        case square_in_rotation(field, tree, #(a, 0)) {
+          True -> count + 1
+          False -> count
+        }
+      })
+    counter + n_squares
+  })
+}
 
-  let counter =
+pub fn squares_in_field_general_case(field: Field) -> Int {
+  set.fold(field.coords, 0, fn(counter, tree) {
+    let max_extend = field.k
+    let total_squares_for_tree =
+      int.range(from: 1, to: max_extend, with: 0, run: fn(count, a) {
+        let total_squares_for_rotations_of_a_length =
+          int.range(from: 0, to: max_extend - a, with: 0, run: fn(count, b) {
+            case square_in_rotation(field, tree, #(a, b)) {
+              True -> count + 1
+              False -> count
+            }
+          })
+        count + total_squares_for_rotations_of_a_length
+      })
+    counter + total_squares_for_tree
+  })
+}
+
+pub fn parse_field(field: List(String)) -> Field {
+  let k = list.length(field)
+
+  let coords =
     field
-    |> list.index_fold(starting_counter, fn(seen, line, idx) {
-      square_lines(line, idx)
-      |> list.fold(seen, update_counter)
+    |> list.index_map(fn(line, y) {
+      line
+      |> string.to_graphemes()
+      |> list.index_map(fn(char, idx) { #(char, idx) })
+      |> list.filter_map(fn(pair) {
+        let #(char, x) = pair
+        case char == "#" {
+          True -> Ok(Coord(x: x, y: y))
+          False -> Error(Nil)
+        }
+      })
     })
+    |> list.flatten()
+    |> list.fold(set.new(), fn(acc, coord) { set.insert(acc, coord) })
 
-  counter.n
+  Field(k, coords)
 }
 
 fn read_input(filename: String) -> List(String) {
@@ -82,7 +103,16 @@ pub fn main() -> Nil {
   let input = read_input(input_filename)
 
   input
-  |> count_squares()
-  |> int.to_string()
-  |> fn(v) { io.println("result: " <> v) }
+  |> parse_field()
+  |> fn(field) {
+    field
+    |> squares_in_field_grid_aligned()
+    |> int.to_string()
+    |> fn(v) { io.println("result: " <> v) }
+
+    field
+    |> squares_in_field_general_case()
+    |> int.to_string()
+    |> fn(v) { io.println("result: " <> v) }
+  }
 }
