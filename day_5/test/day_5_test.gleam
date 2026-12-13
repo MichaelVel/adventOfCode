@@ -1,5 +1,8 @@
-import day_5.{Bksp, Divide, Multiply, Number, Oct, ReplaceDigit}
+import buttom.{Bksp, Divide, Multiply, Number, Oct, ReplaceDigit}
+import day_5
+import gleam/int
 import gleam/list
+import gleam/option
 import gleeunit
 
 pub fn main() -> Nil {
@@ -17,7 +20,7 @@ pub fn parse_buttoms_test() {
     Bksp,
   ]
 
-  let assert Ok(buttoms) = day_5.parse_buttoms(input)
+  let assert Ok(buttoms) = buttom.parse_buttoms(input)
 
   list.map2(buttoms, expected, fn(a, b) { #(a, b) })
   |> list.each(fn(tuple) {
@@ -58,28 +61,38 @@ pub fn press_test() {
   |> list.each(fn(tuple) {
     let #(expected, input) = tuple
 
-    let assert Ok(buttoms) = day_5.parse_buttoms(input)
+    let assert Ok(buttoms) = buttom.parse_buttoms(input)
 
-    assert day_5.presses(buttoms) == expected
+    let res =
+      buttoms
+      |> list.fold(option.None, fn(display, buttom) {
+        day_5.press(display, buttom)
+      })
+
+    let assert Ok(res) =
+      option.unwrap(res, "0")
+      |> int.parse()
+
+    assert res == expected
   })
 }
 
 pub fn sum_of_time_test() {
   let input = "[9] [*9] [/2] [1->9] [oct] [bksp]"
 
-  let assert Ok(buttoms) = day_5.parse_buttoms(input)
+  let assert Ok(buttoms) = buttom.parse_buttoms(input)
 
   let expected = 4268
-  assert day_5.sum_of_buttom_presses(buttoms, 3) == expected
+  assert day_5.sum_of_buttom_presses_capped(buttoms, 3) == expected
 
   let expected = 35_332_647
-  assert day_5.sum_of_possible_values(buttoms) == expected
+  assert day_5.sum_of_buttom_presses(buttoms) == expected
 }
 
 pub fn sum_of_time_2_test() {
   let input = "[*9] [0->5] [1->9] [*6] [9] [/2] [6] [oct] [bksp]"
-  let assert Ok(buttoms) = day_5.parse_buttoms(input)
+  let assert Ok(buttoms) = buttom.parse_buttoms(input)
 
   let expected = 20
-  assert day_5.sum_of_buttom_presses(buttoms, 1) == expected
+  assert day_5.sum_of_buttom_presses_capped(buttoms, 1) == expected
 }
