@@ -18,7 +18,7 @@ fn insert_edge(edges: Edges, node_a: String, node_b: String) -> Edges {
   edges
   |> dict.upsert(node_a, fn(connected_edges) {
     case connected_edges {
-      option.None -> []
+      option.None -> [node_b]
       option.Some(connected_edges) -> [node_b, ..connected_edges]
     }
   })
