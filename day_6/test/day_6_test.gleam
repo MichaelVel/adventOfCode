@@ -5,6 +5,7 @@ import gleam/order
 import gleam/set
 import gleam/string
 import gleeunit
+
 import graph
 
 pub fn main() -> Nil {
@@ -85,6 +86,7 @@ pub fn bfs_test() {
 
   let expected =
     dict.new()
+    |> dict.insert(0, set.from_list(["4"]))
     |> dict.insert(1, set.from_list(["9", "1"]))
     |> dict.insert(2, set.from_list(["3", "6", "2"]))
     |> dict.insert(3, set.from_list(["8", "5"]))
